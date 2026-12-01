@@ -48,8 +48,8 @@ Al analizar y compilar `test_dashboard.vf`, VizFlow ejecuta dos etapas principal
 1. **Frontend (`vizflow/frontend.py`):**
    - `VizFlowLexer` y `VizFlowParser` (ANTLR 4.13.1) verifican léxico y sintaxis.
    - `SemanticVisitor` (`ASTBuilder` + `SemanticAnalyzer`) construye el AST, infiere el esquema de `ventas.csv` (`region: STRING`, `monto: NUMBER`, `cantidad: NUMBER`, `destacado: BOOLEAN`) y valida tipos, columnas y ejes del gráfico.
-2. **Generación de código:**
-   - `CodeGenVisitor` recorre el árbol sintáctico validado y traduce sus operaciones y expresiones a líneas de Python. `PythonCodeBuilder` recibe esas líneas y las reúne en el código de salida.
+2. **Generación de código (`vizflow/python_builder.py`):**
+   - `CodeGenVisitor` recorre las reglas del árbol sintáctico validado y pide a `PythonCodeBuilder` que emita las instrucciones en Python.
 
 ### Código Python generado
 

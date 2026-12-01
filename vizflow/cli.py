@@ -43,16 +43,13 @@ def main(argv=None) -> int:
     result = analyze_source(source, path.parent)
     analysis = result.analysis
     if args.compilar and result.ok:
-        from vizflow.codegen_visitor import CodeGenVisitor
         from vizflow.python_builder import PythonCodeBuilder
 
         salida = args.salida or Path("salida.py")
         if salida.suffix != ".py" or salida.resolve() == path:
             parser.error("la salida debe ser un archivo .py distinto de la entrada")
         try:
-            builder = PythonCodeBuilder()
-            CodeGenVisitor(builder, base_dir=path.parent).visit(result.tree)
-            codigo = builder.render()
+            codigo = PythonCodeBuilder(base_dir=path.parent).generate(result.tree)
             compile(codigo, str(salida), "exec")
             salida.write_text(codigo, encoding="utf-8")
         except (OSError, SyntaxError, ValueError, NotImplementedError) as exc:

@@ -15,7 +15,6 @@ from antlr4 import CommonTokenStream, FileStream
 from gen.VizFlowLexer import VizFlowLexer
 from gen.VizFlowParser import VizFlowParser
 from vizflow.ast_nodes import Location
-from vizflow.codegen_visitor import CodeGenVisitor
 from vizflow.diagnostics import Diagnostic
 from vizflow.frontend import CollectErrors
 from vizflow.python_builder import PythonCodeBuilder
@@ -87,9 +86,7 @@ class TestIntegracionVizFlow(unittest.TestCase):
                 self.comprobar_diagnosticos(entrada, analisis.diagnostics)
 
             with etapa("4/6 Generación de código Python"):
-                builder = PythonCodeBuilder()
-                CodeGenVisitor(builder).visit(arbol)
-                codigo = builder.render()
+                codigo = PythonCodeBuilder().generate(analisis.program)
                 self.assertTrue(codigo.strip(), "El generador devolvió código vacío.")
                 programa_python = carpeta / "pipeline_completo.py"
                 compile(codigo, programa_python.name, "exec")

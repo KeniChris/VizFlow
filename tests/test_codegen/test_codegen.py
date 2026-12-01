@@ -5,7 +5,6 @@ import os
 import unittest
 from pathlib import Path
 
-from vizflow.codegen_visitor import CodeGenVisitor
 from vizflow.frontend import analyze_source
 from vizflow.python_builder import PythonCodeBuilder
 
@@ -31,8 +30,7 @@ class TestCodeGeneration(unittest.TestCase):
 
         # 2. Generar código Python
         builder = PythonCodeBuilder()
-        CodeGenVisitor(builder).visit(frontend_result.tree)
-        generated_code = builder.render()
+        generated_code = builder.generate(frontend_result.program)
 
         # 3. Ejecutar el Python generado
         generated_code += (
