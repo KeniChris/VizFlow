@@ -14,7 +14,7 @@
 
 VizFlow es un lenguaje de dominio específico para organizar, analizar y visualizar datos CSV de manera secuencial y legible. Permite declarar datasets y encadenar filtros, transformaciones, agrupaciones y gráficos mediante el operador `|>`.
 
-Esta versión implementa el análisis léxico, sintáctico y semántico, la construcción del AST y la gestión de la tabla de símbolos. El repositorio incluye las gramáticas, el compilador, datos de ejemplo y pruebas automatizadas.
+VizFlow analiza el programa fuente y genera un archivo Python ejecutable. El repositorio incluye las gramáticas, el compilador, datos de ejemplo y pruebas automatizadas.
 
 ## Tecnologías
 
@@ -26,8 +26,15 @@ Esta versión implementa el análisis léxico, sintáctico y semántico, la cons
 
 ```bash
 python3 -m pip install -r requirements.txt
-python3 main.py --semantico examples/valido.vf
+python3 main.py --compilar tests/integracion/pipeline_completo.vf
+python3 salida.py
+```
+
+El programa genera `vizflow_output/dashboard.html`. Puedes elegir el archivo Python con `-o nombre.py`.
+
+```bash
 python3 run_tests.py
+python3 -m unittest discover -s tests/integracion -v
 ```
 
 ## Declaración del uso de IA

@@ -1,0 +1,2 @@
+DATASET ventas = LOAD "ventas.csv";
+ventas |> GROUP_BY(region, COUNT(monto));

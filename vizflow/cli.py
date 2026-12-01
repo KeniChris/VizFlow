@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interfaz de terminal para analizar un archivo .vf."""
+"""Interfaz de terminal para analizar o compilar un archivo .vf."""
 
 import argparse
 import json
@@ -16,12 +16,18 @@ def serialize(value):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Analizador semántico de VizFlow")
+    parser = argparse.ArgumentParser(description="Analizador y compilador de VizFlow")
     parser.add_argument("archivo", type=Path, help="Archivo fuente .vf")
     parser.add_argument("--tabla", action="store_true", help="Mostrar datasets y esquemas de tuberías")
     parser.add_argument("--ast", action="store_true", help="Mostrar AST con tipos inferidos en JSON")
     parser.add_argument("--json", action="store_true", help="Resultado completo en JSON")
+    parser.add_argument("--compilar", action="store_true", help="Generar un archivo Python")
+    parser.add_argument("-o", dest="salida", type=Path, help="Archivo Python de salida (salida.py por defecto)")
     args = parser.parse_args(argv)
+    if args.salida is not None and not args.compilar:
+        parser.error("-o requiere --compilar")
+    if args.compilar and (args.tabla or args.ast or args.json):
+        parser.error("--compilar no admite --tabla, --ast ni --json")
     try:
         from vizflow.frontend import analyze_source
     except ModuleNotFoundError as exc:
@@ -36,6 +42,21 @@ def main(argv=None) -> int:
         return 3
     result = analyze_source(source, path.parent)
     analysis = result.analysis
+    if args.compilar and result.ok:
+        from vizflow.python_builder import PythonCodeBuilder
+
+        salida = args.salida or Path("salida.py")
+        if salida.suffix != ".py" or salida.resolve() == path:
+            parser.error("la salida debe ser un archivo .py distinto de la entrada")
+        try:
+            codigo = PythonCodeBuilder(base_dir=path.parent).generate(result.tree)
+            compile(codigo, str(salida), "exec")
+            salida.write_text(codigo, encoding="utf-8")
+        except (OSError, SyntaxError, ValueError, NotImplementedError) as exc:
+            print(f"No se pudo generar el archivo Python: {exc}", file=sys.stderr)
+            return 3
+        print(f"Código Python generado en {salida}")
+        return 0
     payload = {
         "ok": result.ok, "archivo": str(path),
         "diagnosticos": [asdict(item) for item in result.diagnostics],

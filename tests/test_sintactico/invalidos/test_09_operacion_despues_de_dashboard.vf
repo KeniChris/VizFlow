@@ -1,0 +1,2 @@
+DATASET ventas = LOAD "ventas.csv";
+ventas |> FILTER(monto > 100) |> DASHBOARD |> FILTER(monto > 200);

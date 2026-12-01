@@ -1,0 +1,2 @@
+DATASET ventas = LOAD "ventas.csv";
+ventas |> FILTER(NOT (monto < 100 OR activo == FALSE) AND cantidad >= 2);

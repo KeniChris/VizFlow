@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from antlr4 import CommonTokenStream, InputStream
+from antlr4 import CommonTokenStream, InputStream, ParserRuleContext
 from antlr4.error.ErrorListener import ErrorListener
 from gen.VizFlowLexer import VizFlowLexer
 from gen.VizFlowParser import VizFlowParser
@@ -28,6 +28,7 @@ class FrontendResult:
     program: Program | None
     analysis: AnalysisResult | None
     diagnostics: list[Diagnostic]
+    tree: ParserRuleContext | None = None
 
     @property
     def ok(self) -> bool:
@@ -58,4 +59,4 @@ def analyze_source(source: str, base_dir: Path) -> FrontendResult:
         return FrontendResult(None, None, syntax_errors.diagnostics)
     visitor = SemanticVisitor(base_dir)
     analysis = visitor.visit(tree)
-    return FrontendResult(visitor.program, analysis, analysis.diagnostics)
+    return FrontendResult(visitor.program, analysis, analysis.diagnostics, tree)

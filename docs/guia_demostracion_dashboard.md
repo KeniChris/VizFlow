@@ -1,6 +1,6 @@
 # Guía de Demostración: Pipeline y Dashboard en VizFlow
 
-Esta guía documenta cómo funciona, cómo se ejecuta y qué resultados produce el caso de prueba existente en `tests/test_codegen/entradas/dashboard/test_dashboard.vf`, pensado para reproducir la demostración en vivo durante la presentación sin modificar el compilador.
+Esta guía documenta cómo compilar y ejecutar el ejemplo `tests/test_codegen/entradas/dashboard/test_dashboard.vf` durante la presentación.
 
 ---
 
@@ -49,14 +49,14 @@ Al analizar y compilar `test_dashboard.vf`, VizFlow ejecuta dos etapas principal
    - `VizFlowLexer` y `VizFlowParser` (ANTLR 4.13.1) verifican léxico y sintaxis.
    - `SemanticVisitor` (`ASTBuilder` + `SemanticAnalyzer`) construye el AST, infiere el esquema de `ventas.csv` (`region: STRING`, `monto: NUMBER`, `cantidad: NUMBER`, `destacado: BOOLEAN`) y valida tipos, columnas y ejes del gráfico.
 2. **Generación de código (`vizflow/python_builder.py`):**
-   - `PythonCodeBuilder.generate(program)` recorre el AST y traduce cada operación a código Python con `pandas`, `matplotlib` y `vizflow.dashboard_builder`.
+   - `CodeGenVisitor` recorre las reglas del árbol sintáctico validado y pide a `PythonCodeBuilder` que emita las instrucciones en Python.
 
 ### Código Python generado
 
 ```python
 import pandas as pd
 
-ventas = pd.read_csv('../../datos/ventas.csv')
+ventas = pd.read_csv('/ruta/al/repositorio/tests/test_codegen/datos/ventas.csv')
 ventas = ventas[(ventas['monto'] > 100)]
 ventas = ventas.groupby('region', as_index=False).agg(**{'monto': ('monto', 'sum')})
 import matplotlib
@@ -104,46 +104,30 @@ python3 -m pip install -r requirements.txt
 python3 main.py --semantico tests/test_codegen/entradas/dashboard/test_dashboard.vf --tabla
 ```
 
-### Paso 3 (opcional): Imprimir el código Python generado en consola
+### Pasos 3 y 4: Compilar y ejecutar desde la raíz del repositorio
 
 ```bash
-python3 -c "from pathlib import Path; from vizflow.frontend import analyze_source; from vizflow.python_builder import PythonCodeBuilder; p = Path('tests/test_codegen/entradas/dashboard/test_dashboard.vf'); r = analyze_source(p.read_text(encoding='utf-8'), p.parent); print(PythonCodeBuilder().generate(r.program))"
+python3 main.py --compilar tests/test_codegen/entradas/dashboard/test_dashboard.vf
+cat salida.py
+python3 salida.py
 ```
 
-### Paso 4: Ejecutar el caso de prueba del dashboard
+Cambia `monto > 100` por `monto > 150` en el archivo `.vf` y repite los comandos para ver el cambio: quedan Arequipa con 300 y Lima con 200.
 
-```bash
-python3 -m unittest tests.test_codegen.test_codegen.TestCodeGeneration.test_dashboard -v
-```
+### Paso 5: Abrir el dashboard
 
-*(Para ejecutar toda la suite de generación de código: `python3 -m unittest discover -s tests/test_codegen -v`.)*
-
-### Paso 5: Abrir el dashboard HTML generado
-
-- **macOS:**
-  ```bash
-  open tests/test_codegen/entradas/dashboard/vizflow_output/dashboard.html
-  ```
-- **Linux:**
-  ```bash
-  xdg-open tests/test_codegen/entradas/dashboard/vizflow_output/dashboard.html
-  ```
-- **Windows (CMD / PowerShell):**
-  ```powershell
-  start tests\test_codegen\entradas\dashboard\vizflow_output\dashboard.html
-  ```
+Abre `vizflow_output/dashboard.html` en el navegador. En Linux puedes usar `xdg-open vizflow_output/dashboard.html`.
 
 ---
 
 ## 4. Archivos generados y resultados esperados
 
-Al ejecutar `test_dashboard`, el test corre el código Python generado usando `tests/test_codegen/entradas/dashboard/` como directorio de trabajo y produce los siguientes archivos:
-
 | Archivo generado | Descripción |
 | :--- | :--- |
-| `tests/test_codegen/entradas/dashboard/grafico_bar_1.png` | Imagen PNG del gráfico de barras (`region` vs. `monto`) generada con `matplotlib`. |
-| `tests/test_codegen/entradas/dashboard/vizflow_output/dashboard.html` | Dashboard HTML listo para abrir en el navegador. |
-| `tests/test_codegen/entradas/dashboard/vizflow_output/plots/grafico_bar_1.png` | Copia del gráfico dentro de `vizflow_output/plots/` referenciada por `dashboard.html`. |
+| `salida.py` | Código Python generado por el compilador. |
+| `grafico_bar_1.png` | Imagen PNG del gráfico de barras. |
+| `vizflow_output/dashboard.html` | Dashboard listo para abrir en el navegador. |
+| `vizflow_output/plots/grafico_bar_1.png` | Copia del gráfico enlazada desde el dashboard. |
 
 ### Contenido que muestra `dashboard.html`
 

@@ -1,13 +1,19 @@
-"""Generador de código Python a partir del AST de VizFlow."""
+"""Emite las instrucciones Python que solicita el visitador de VizFlow."""
 
 from decimal import Decimal
+from pathlib import Path
 
 from . import ast_nodes as ast
+from .codegen_visitor import CodeGenVisitor
 
 
 class PythonCodeBuilder:
 
-    def __init__(self):
+    def __init__(self, base_dir: Path | None = None):
+        self.base_dir = base_dir
+        self._reset()
+
+    def _reset(self):
         self.lines = []
         self.indent_level = 0
         self.dataframe_name = "df"
@@ -28,68 +34,25 @@ class PythonCodeBuilder:
     # 1. GENERACIÓN DEL PROGRAMA
     # ==================================================
 
-    def generate(self, program: ast.Program) -> str:
-        """Genera código Python a partir de un programa VizFlow."""
-
-        self.lines = []
-        self.indent_level = 0
-        self.dataframe_name = "df"
-        self.plots = []
-        self.plot_counters = {}
-        self.operations = []
-        self.main_variable = None
-
+    def generate(self, program) -> str:
+        """Emite el código mediante el visitador de generación."""
+        self._reset()
         self._emit("import pandas as pd")
         self._emit("")
-
-        for statement in program.statements:
-            self.visit(statement)
-
+        CodeGenVisitor(self).visit(program)
         return "\n".join(self.lines) + "\n"
-
-    # ==================================================
-    # 2. VISITAR NODOS DEL AST
-    # ==================================================
-
-    def visit(self, node: ast.Node):
-        """Identifica el tipo de nodo y delega su generación."""
-
-        if isinstance(node, ast.LoadDataset):
-            return self.visit_load_dataset(node)
-
-        if isinstance(node, ast.Pipeline):
-            return self.visit_pipeline(node)
-
-        if isinstance(node, ast.Filter):
-            return self.visit_filter(node)
-
-        if isinstance(node, ast.Transform):
-            return self.visit_transform(node)
-
-        if isinstance(node, ast.GroupBy):
-            return self.visit_group_by(node)
-
-        if isinstance(node, ast.Plot):
-            return self.visit_plot(node)
-
-        if isinstance(node, ast.Dashboard):
-            return self.visit_dashboard(node)
-
-        raise NotImplementedError(
-            f"Generación todavía no implementada para: "
-            f"{type(node).__name__}"
-        )
 
     # ==================================================
     # 3. LOAD DATASET
     # ==================================================
 
-    def visit_load_dataset(self, node: ast.LoadDataset):
+    def emit_load_dataset(self, node: ast.LoadDataset):
         """Genera la carga de un archivo CSV."""
 
-        self._emit(
-            f"{node.name} = pd.read_csv({node.path!r})"
-        )
+        path = node.path
+        if self.base_dir is not None:
+            path = str((self.base_dir / path).resolve())
+        self._emit(f"{node.name} = pd.read_csv({path!r})")
         
         self.operations.append({
             "type": "LOAD",
@@ -97,24 +60,10 @@ class PythonCodeBuilder:
         })
 
     # ==================================================
-    # 4. PIPELINE
-    # ==================================================
-
-    def visit_pipeline(self, node: ast.Pipeline):
-        """Genera las operaciones de un pipeline."""
-
-        self.dataframe_name = node.dataset
-
-        # Recorre secuencialmente todas las operaciones
-        # almacenadas en el pipeline.
-        for operation in node.operations:
-            self.visit(operation)
-
-    # ==================================================
     # 5. FILTER
     # ==================================================
 
-    def visit_filter(self, node: ast.Filter):
+    def emit_filter(self, node: ast.Filter):
         """Genera una operación FILTER."""
 
         condition = self.build_expression(node.condition)
@@ -132,7 +81,7 @@ class PythonCodeBuilder:
     # 6. TRANSFORM
     # ==================================================
 
-    def visit_transform(self, node: ast.Transform):
+    def emit_transform(self, node: ast.Transform):
         """Genera una operación TRANSFORM."""
 
         expression = self.build_expression(node.expression)
@@ -156,7 +105,7 @@ class PythonCodeBuilder:
     # 7. GROUP_BY
     # ==================================================
 
-    def visit_group_by(self, node: ast.GroupBy):
+    def emit_group_by(self, node: ast.GroupBy):
         """Genera una operación GROUP_BY."""
 
         if len(node.aggregates) != 1:
@@ -240,7 +189,7 @@ class PythonCodeBuilder:
     # 8. PLOT
     # ==================================================
 
-    def visit_plot(self, node: ast.Plot):
+    def emit_plot(self, node: ast.Plot):
         """Genera una operación PLOT."""
 
         # Traduce los tipos de gráfico de VizFlow
@@ -303,8 +252,13 @@ class PythonCodeBuilder:
     # 9. DASHBOARD
     # ==================================================
 
-    def visit_dashboard(self, node: ast.Dashboard):
+    def emit_dashboard(self):
         """Genera la instrucción para construir el dashboard."""
+
+        if self.base_dir is not None:
+            project_dir = str(Path(__file__).resolve().parents[1])
+            self._emit("import sys")
+            self._emit(f"sys.path.insert(0, {project_dir!r})")
 
         self._emit(
             "from vizflow.dashboard_builder "

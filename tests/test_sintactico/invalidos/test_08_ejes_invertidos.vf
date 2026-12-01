@@ -1,0 +1,2 @@
+DATASET ventas = LOAD "ventas.csv";
+ventas |> PLOT BAR(y=monto, x=region);

@@ -1,0 +1,2 @@
+DATASET ventas = LOAD "ventas.csv";
+ventas |> TRANSFORM(total = (monto + 2) * 3 - cantidad / 2);
