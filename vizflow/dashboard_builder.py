@@ -1,6 +1,7 @@
 
 from pathlib import Path
 import shutil
+import html
 
 
 def generate_dashboard(
@@ -11,7 +12,7 @@ def generate_dashboard(
     main_variable=None,
     output_dir=None
 ):
-    """Genera un dashboard HTML básico."""
+    """Genera un dashboard HTML básico para los resultados de VizFlow."""
 
     # --------------------------------------------------
     # Selección de variable para los KPIs
@@ -49,7 +50,9 @@ def generate_dashboard(
     # --------------------------------------------------
 
     if kpi_variable is not None:
-        variable_label = f"Variable analizada: {kpi_variable}"
+        variable_label = (
+            f"Variable analizada: {html.escape(str(kpi_variable))}"
+        )
 
         suma_texto = (
             f"{kpis['suma']:,.2f}"
@@ -116,7 +119,18 @@ def generate_dashboard(
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    tabla_html = df.to_html(index=False, border=0)
+    plots_dir = output_dir / "plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    # --------------------------------------------------
+    # Construcción de tabla
+    # --------------------------------------------------
+
+    tabla_html = df.to_html(
+        index=False,
+        border=0,
+        classes="tabla-datos"
+    )
 
     # --------------------------------------------------
     # Construcción de historial de operaciones
@@ -125,10 +139,15 @@ def generate_dashboard(
     operations_html = ""
 
     for operation in operations:
+        tipo = html.escape(str(operation.get("type", "OPERACIÓN")))
+        descripcion = html.escape(
+            str(operation.get("description", ""))
+        )
+
         operations_html += f"""
         <div class="operacion">
-            <strong>{operation["type"]}</strong>
-            <p>{operation["description"]}</p>
+            <strong>{tipo}</strong>
+            <p>{descripcion}</p>
         </div>
         """
 
@@ -139,16 +158,25 @@ def generate_dashboard(
     # Construcción de visualizaciones
     # --------------------------------------------------
 
-    plots_dir = output_dir / "plots"
-    plots_dir.mkdir(parents=True, exist_ok=True)
-
     plots_html = ""
 
     for i, plot in enumerate(plots, start=1):
         plot_path = Path(plot)
+
+        # Si ya está en la carpeta de destino, no se copia.
         destino = plots_dir / plot_path.name
 
-        shutil.copy2(plot_path, destino)
+        if destino.exists():
+            plot_path = destino
+
+        elif plot_path.is_file():
+            shutil.copy2(plot_path, destino)
+            plot_path = destino
+
+        else:
+            raise FileNotFoundError(
+                f"No se encontró el gráfico generado: {plot}"
+            )
 
         ruta_html = f"plots/{plot_path.name}"
 
@@ -168,7 +196,7 @@ def generate_dashboard(
     # HTML y CSS del dashboard
     # --------------------------------------------------
 
-    html = f"""
+    html_content = f"""
     <!DOCTYPE html>
     <html lang="es">
     <head>
@@ -178,17 +206,16 @@ def generate_dashboard(
         <title>VizFlow Dashboard</title>
 
         <style>
-            body {{
-                font-family: Arial, sans-serif;
-                background-color: #f4f6f9;
-                margin: 0;
-                padding: 20px;
-                color: #333;
+            * {{
+                box-sizing: border-box;
             }}
 
-            h1 {{
-                color: #1e293b;
-                margin-bottom: 5px;
+            body {{
+                margin: 0;
+                padding: 30px;
+                font-family: Arial, sans-serif;
+                background: #f4f6f9;
+                color: #263238;
             }}
 
             .contenedor {{
@@ -196,120 +223,125 @@ def generate_dashboard(
                 margin: auto;
             }}
 
-            .tarjeta {{
-                background-color: white;
-                padding: 25px;
-                margin-top: 25px;
-                border-radius: 12px;
-                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            header {{
+                margin-bottom: 30px;
             }}
 
-            /* KPIs */
+            header h1 {{
+                color: #263b59;
+                margin-bottom: 8px;
+            }}
+
+            header p {{
+                color: #64748b;
+            }}
+
+            section {{
+                background: white;
+                padding: 25px;
+                margin-bottom: 25px;
+                border-radius: 12px;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            }}
+
+            h2 {{
+                color: #263b59;
+                margin-top: 0;
+            }}
 
             .kpis {{
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 20px;
-                margin-top: 20px;
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                gap: 18px;
             }}
 
             .kpi {{
-                background-color: white;
+                background: #edf3fa;
                 padding: 20px;
                 border-radius: 10px;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                border-left: 5px solid #4776a8;
             }}
 
             .kpi h3 {{
-                color: #64748b;
                 font-size: 14px;
-                margin: 0 0 12px 0;
+                color: #64748b;
+                margin: 0 0 12px;
             }}
 
             .kpi p {{
-                color: #1e293b;
-                font-size: 26px;
+                font-size: 25px;
                 font-weight: bold;
                 margin: 0;
-                overflow-wrap: break-word;
+                color: #263b59;
+                overflow-wrap: anywhere;
             }}
 
             .variable-info {{
                 color: #64748b;
-                font-size: 14px;
-                margin-top: 12px;
+                font-size: 13px;
+                margin-top: 18px;
             }}
 
-            /* Visualizaciones */
+            .operacion {{
+                padding: 15px;
+                margin-bottom: 12px;
+                background: #f4f7fb;
+                border-left: 4px solid #4776a8;
+                border-radius: 6px;
+            }}
+
+            .operacion strong {{
+                color: #263b59;
+            }}
+
+            .operacion p {{
+                margin-bottom: 0;
+                overflow-wrap: anywhere;
+            }}
 
             .grafico {{
-                margin-bottom: 30px;
+                margin-bottom: 25px;
+                text-align: center;
             }}
 
             .grafico img {{
                 max-width: 100%;
                 height: auto;
-                display: block;
-                margin: auto;
+                border-radius: 8px;
             }}
 
-            /* Operaciones */
-
-            .operacion {{
-                border-left: 4px solid #64748b;
-                padding: 10px 15px;
-                margin-bottom: 15px;
-                background-color: #f8fafc;
-                border-radius: 5px;
-            }}
-
-            .operacion p {{
-                margin-bottom: 0;
-            }}
-
-            /* Tabla */
-
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 15px;
+            .tabla-contenedor {{
                 overflow-x: auto;
             }}
 
-            th, td {{
+            .tabla-datos {{
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 14px;
+            }}
+
+            .tabla-datos th,
+            .tabla-datos td {{
                 padding: 12px;
                 text-align: left;
-                border-bottom: 1px solid #e2e8f0;
+                border-bottom: 1px solid #e5e7eb;
+                white-space: nowrap;
             }}
 
-            th {{
-                background-color: #f1f5f9;
-                color: #1e293b;
+            .tabla-datos th {{
+                background: #edf3fa;
+                color: #263b59;
             }}
 
-            tr:nth-child(even) {{
-                background-color: #f8fafc;
+            .tabla-datos tr:hover {{
+                background: #f8fafc;
             }}
 
-            /* Adaptación a pantallas pequeñas */
-
-            @media (max-width: 600px) {{
-                body {{
-                    padding: 10px;
-                }}
-
-                .tarjeta {{
-                    padding: 15px;
-                }}
-
-                .kpis {{
-                    grid-template-columns: 1fr;
-                }}
-
-                table {{
-                    display: block;
-                    overflow-x: auto;
-                }}
+            footer {{
+                text-align: center;
+                color: #94a3b8;
+                font-size: 12px;
+                margin-top: 30px;
             }}
         </style>
     </head>
@@ -317,25 +349,36 @@ def generate_dashboard(
     <body>
         <div class="contenedor">
 
-            <h1>VizFlow Dashboard</h1>
-            <p>Resumen del análisis de datos</p>
+            <header>
+                <h1>VizFlow Dashboard</h1>
+                <p>Resumen del análisis de datos</p>
+            </header>
 
-            {kpis_html}
+            <section>
+                <h2>Indicadores principales</h2>
+                {kpis_html}
+            </section>
 
-            <div class="tarjeta">
+            <section>
                 <h2>Visualizaciones</h2>
                 {plots_html}
-            </div>
+            </section>
 
-            <div class="tarjeta">
+            <section>
                 <h2>Operaciones aplicadas</h2>
                 {operations_html}
-            </div>
+            </section>
 
-            <div class="tarjeta">
-                <h2>Resultados del análisis</h2>
-                {tabla_html}
-            </div>
+            <section>
+                <h2>Datos resultantes</h2>
+                <div class="tabla-contenedor">
+                    {tabla_html}
+                </div>
+            </section>
+
+            <footer>
+                Generado automáticamente por VizFlow
+            </footer>
 
         </div>
     </body>
@@ -343,12 +386,15 @@ def generate_dashboard(
     """
 
     # --------------------------------------------------
-    # Generación del archivo
+    # Guardado del dashboard
     # --------------------------------------------------
 
-    output_file = output_dir / "dashboard.html"
+    dashboard_path = output_dir / "dashboard.html"
 
-    output_file.write_text(html, encoding="utf-8")
+    dashboard_path.write_text(
+        html_content,
+        encoding="utf-8"
+    )
 
-    return output_file
+    return dashboard_path
 

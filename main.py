@@ -267,7 +267,7 @@ def main():
 
     # Mantiene el modo original para las pruebas léxicas y sintácticas.
     # Este modo añadido también comprueba el AST, símbolos y tipos del CSV.
-    if '--semantico' in sys.argv[1:]:
+    if '--semantico' in sys.argv[1:] or '--compilar' in sys.argv[1:]:
         from vizflow.cli import main as main_semantico
         argumentos = [arg for arg in sys.argv[1:] if arg != '--semantico']
         sys.exit(main_semantico(argumentos))
